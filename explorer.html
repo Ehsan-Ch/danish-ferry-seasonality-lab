@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Danish Ferry Seasonality Lab</title>
+<style>
+:root{--ink:#1c3542;--muted:#516773;--bg:#edf4f5;--line:#c6d6dc;--blue:#08766e;--sand:#b96632}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}header,main,footer{max-width:1150px;margin:auto;padding:22px clamp(16px,4vw,44px)}header,footer{display:flex;justify-content:space-between;gap:15px;border-bottom:1px solid var(--line)}footer{border-top:1px solid var(--line);border-bottom:0;color:var(--muted)}a{color:#075f59}.hero{padding:37px 0 20px;max-width:800px}.tag{font-size:.84rem;letter-spacing:.1em;color:#075f59}.hero h1{font-size:clamp(39px,7vw,69px);line-height:1.03;letter-spacing:-.055em;margin:12px 0 20px}.hero p{font-size:1.15rem;color:var(--muted)}.panel{background:#fff;border:1px solid var(--line);padding:clamp(13px,3vw,24px);margin:18px 0}.panel h2{margin-top:0}.controls{display:flex;flex-wrap:wrap;gap:14px}.controls label{max-width:100%}.controls select{display:block;margin-top:5px}select,button{font:inherit;border:1px solid #7d9ba7;border-radius:4px;background:#f6fafb;color:var(--ink);padding:.43rem .65rem;max-width:100%}button{cursor:pointer}a:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}.stats div{border-top:1px solid var(--line);padding-top:9px}.stats strong{display:block;font-size:1.45rem}.muted,.stats span{color:var(--muted)}.scroll{overflow:auto}.plot{min-width:610px;display:grid;grid-template-columns:repeat(12,1fr);gap:6px;margin-bottom:14px}.month{text-align:center;background:#eff6f7;padding:4px;font-size:.86rem}.month.summer{background:#e1f1eb}.bars{height:145px;display:flex;align-items:flex-end;justify-content:center;gap:3px}.bars i{width:28%;background:var(--blue)}.bars i.base{background:var(--sand)}.legend{display:flex;flex-wrap:wrap;gap:16px;margin:12px 0}.key:before{content:'';display:inline-block;width:.7rem;height:.7rem;margin-right:.4rem;background:var(--blue)}.key.base:before{background:var(--sand)}table{border-collapse:collapse;text-align:left;width:100%;white-space:nowrap}th,td{border-bottom:1px solid var(--line);padding:8px 10px}thead th{color:var(--muted);font-weight:500}tbody button{padding:1px;border:0;background:none;color:#075f59;text-decoration:underline}.actions{margin:14px 0;display:flex;gap:14px;align-items:center;flex-wrap:wrap}.method{max-width:820px;margin:30px 0}summary{cursor:pointer}
+</style></head><body>
+<header><strong>Danish Ferry Seasonality Lab</strong><a href="https://github.com/Ehsan-Ch/danish-ferry-seasonality-lab">GitHub</a></header><main>
+<section class="hero"><div class="tag">STATISTICS DENMARK · 2019–2025</div><h1>How much ferry traffic happens in summer?</h1><p>Compare monthly passenger trips and private cars on domestic Danish ferries. See whether busy summer months coincide with higher traffic across the year.</p></section>
+<section class="panel"><h2>Compare a route with 2019</h2><div class="controls"><label>Year<select id="year"></select></label><label>Metric<select id="unit"></select></label><label>Route<select id="route"></select></label></div>
+<div id="stats" class="stats" aria-live="polite"></div><p id="detail" class="muted"></p>
+<div class="legend"><span id="currentKey" class="key"></span><span class="key base">2019</span><span class="muted">Shaded columns show June–August</span></div>
+<div class="scroll"><div id="plot" class="plot" aria-hidden="true"></div></div>
+<details><summary>Read monthly values</summary><div class="scroll"><table aria-label="Monthly ferry counts"><thead><tr><th>Month</th><th id="head">Selected year</th><th>2019</th></tr></thead><tbody id="months"></tbody></table></div></details>
+<div class="actions"><button id="download" type="button">Download monthly comparison CSV</button></div></section>
+<section class="panel"><h2>Compare routes in the selected year</h2><div class="controls"><label>Sort by<select id="sort"><option value="volume">Annual traffic</option><option value="summer">Summer share</option></select></label></div>
+<p id="coverage" class="muted"></p><div class="scroll" tabindex="0"><table aria-label="Named route comparisons"><thead><tr><th>Route</th><th>Annual count</th><th>June–August share</th><th>Peak month</th><th>Months reported</th></tr></thead><tbody id="routes"></tbody></table></div></section>
+<section class="method"><h2>Source and interpretation</h2><p>SKIB33 reports domestic ferry passenger counts rounded to thousands. Private car counts are published as vehicle counts. Annual totals sum twelve displayed months. Summer share divides June through August by the annual total. Ties for the peak select the earliest month.</p><p>Missing months stay blank. The annual total is unavailable when any month is missing. A complete year of zeros remains zero, with no peak or summer share. Ferry routes and schedules can change over time. Passenger trips are not counts of unique people.</p><p id="source"></p><a href="https://m.statbank.dk/TableInfo/SKIB33?lang=1">Statistics Denmark SKIB33</a></section></main>
+<footer><span>Danish Ferry Seasonality Lab</span><span>Source data by Statistics Denmark</span></footer>
+<script type="application/json" id="data"><!-- REPORT --></script>
+<script>
+const data=JSON.parse(document.getElementById('data').textContent);
+const get=id=>document.getElementById(id);
+const escapeHTML=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const option=(id,label)=>'<option value="'+escapeHTML(id)+'">'+escapeHTML(label)+'</option>';
+const names=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const pct=v=>v===null?'—':v.toFixed(1)+'%';
+const count=(v,factor)=>v===null?'—':(v*factor).toLocaleString('en-US');
+get('year').innerHTML=data.years.map(y=>option(y,y)).join('');
+get('year').value='2025';
+get('unit').innerHTML=Object.entries(data.units).map(([id,u])=>option(id,u.name)).join('');
+get('unit').value='8005';
+get('route').innerHTML=option(data.total,'All domestic routes')+Object.entries(data.routes)
+  .filter(([id])=>id!==data.total).sort((a,b)=>a[1].localeCompare(b[1],'da')).map(([id,n])=>option(id,n)).join('');
+get('route').value=data.total;
+get('source').textContent='Frozen source revision: '+data.revision.slice(0,10)+'.';
+function selection(){
+  const route=get('route').value,year=get('year').value,unit=get('unit').value;
+  const series=data.series[unit][route];
+  return {route,year,unit,current:series[year],base:series[2019]};
+}
+function drawRoute(){
+  const {route,year,unit,current,base}=selection();
+  const factor=data.units[unit].factor;
+  const change=current.total!==null&&base.total>0?100*(current.total-base.total)/base.total:null;
+  const stats=[['Annual count',count(current.total,factor)],['June–August share',pct(current.summer_share)],
+    ['Peak month',names[current.peak-1]??'—'],['Change from 2019',pct(change)]];
+  get('stats').innerHTML=stats.map(([k,v])=>'<div><span>'+k+'</span><strong>'+v+'</strong></div>').join('');
+  get('detail').textContent=(route===data.total?'All domestic routes':data.routes[route])+' · '+current.reported+' of 12 months reported in '+year+'.';
+  get('currentKey').textContent=year;
+  get('head').textContent=year;
+  const max=Math.max(1,...current.months.map(v=>v??0),...base.months.map(v=>v??0));
+  const bar=(value,css)=>value===null?'':'<i class="'+css+'" style="height:'+100*value/max+'%"></i>';
+  get('plot').innerHTML=names.map((name,m)=>'<div class="month '+(m>=5&&m<=7?'summer':'')+'" title="'+name+': '+count(current.months[m],factor)+' versus '+count(base.months[m],factor)+' in 2019"><div class="bars">'+bar(current.months[m],'current')+bar(base.months[m],'base')+'</div>'+name+'</div>').join('');
+  get('months').innerHTML=names.map((name,m)=>'<tr><th scope="row">'+name+'</th><td>'+count(current.months[m],factor)+'</td><td>'+count(base.months[m],factor)+'</td></tr>').join('');
+}
+function update(){
+  const {year,unit}=selection();
+  const factor=data.units[unit].factor, key=get('sort').value==='summer'?'summer_share':'total';
+  const rows=Object.entries(data.series[unit]).filter(([id])=>id!==data.total)
+    .map(([id,series])=>({id,...series[year]})).sort((a,b)=>(b[key]??-1)-(a[key]??-1)||a.id.localeCompare(b.id));
+  get('coverage').textContent=rows.filter(r=>r.total===null).length+' of '+rows.length+' listed route codes have incomplete annual data in '+year+'. Historical route codes are included.';
+  get('routes').innerHTML=rows.map(r=>'<tr><th scope="row"><button type="button" data-id="'+r.id+'">'+escapeHTML(data.routes[r.id])+'</button></th><td>'+count(r.total,factor)+'</td><td>'+pct(r.summer_share)+'</td><td>'+(names[r.peak-1]??'—')+'</td><td>'+r.reported+' / 12</td></tr>').join('');
+  drawRoute();
+}
+for(const id of ['year','unit','sort'])get(id).onchange=update;
+get('route').onchange=drawRoute;
+get('routes').onclick=e=>{if(e.target.dataset.id){get('route').value=e.target.dataset.id;drawRoute();get('route').focus();}};
+get('download').onclick=()=>{
+  const {route,year,unit,current,base}=selection(), factor=data.units[unit].factor;
+  const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const value=v=>v===null?null:v*factor;
+  const lines=['route_code,route,metric,month,selected_year,selected_count,baseline_year,baseline_count',
+    ...names.map((_,i)=>[route,data.routes[route],data.units[unit].name,i+1,year,value(current.months[i]),2019,value(base.months[i])].map(quote).join(','))];
+  const url=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'text/csv'}));
+  const a=document.createElement('a');a.href=url;a.download='danish-ferry-months.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+update();
+</script></body></html>
